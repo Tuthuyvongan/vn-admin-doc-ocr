@@ -54,7 +54,7 @@ def main():
             cache[d] = {"docid": d, "rows": r["rows"], "n_box": len(r["polys"]), "sec": r["sec"]}
             with cache_file.open("a", encoding="utf8") as f:
                 f.write(json.dumps(cache[d], ensure_ascii=False) + "\n")
-            print(f"{i}/{len(labels)} {d} {sec:.1f}s")
+            print(f"{i}/{len(labels)} {d} {r['sec']:.1f}s")
         p = ocr.extract(cache[d]["rows"])
         gt_ty = ocr.norm(re.sub(r"^V/v\.?\s*", "", lb["trich_yeu"]))
         preds.append({
