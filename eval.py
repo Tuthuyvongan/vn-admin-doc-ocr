@@ -3,6 +3,7 @@
 Chạy:  python eval.py               chấm tập test (văn bản thứ 101 trở đi)
        python eval.py --dev         chấm tập dev (100 văn bản đầu, dùng để chỉnh luật)
        python eval.py --rec vietocr chấm với model đọc chữ VietOCR thay cho PaddleOCR
+       python eval.py --rec cascade PaddleOCR đọc hết, VietOCR đọc lại vùng đầu trang + trích yếu
 
 Kết quả OCR thô được cache ở results/rows_<rec>.jsonl: chỉnh luật trong ocr.extract rồi chạy lại là ra số ngay.
 Ra:    results/preds_<rec>_<tập>.csv (từng văn bản, để phân tích lỗi) và in bảng metrics.
@@ -26,12 +27,12 @@ def key_so(s):
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--dev", action="store_true")
-    ap.add_argument("--rec", default="paddle", choices=["paddle", "vietocr"])
+    ap.add_argument("--rec", default="paddle", choices=["paddle", "vietocr", "cascade"])
     a = ap.parse_args()
 
     import ocr
-    if a.rec == "vietocr":
-        ocr.use_vietocr()
+    if a.rec != "paddle":
+        ocr.use_vietocr(cascade=a.rec == "cascade")
     labels = [json.loads(l) for l in (ROOT / "data/labels.jsonl").open(encoding="utf8")]
     labels = labels[:DEV_SIZE] if a.dev else labels[DEV_SIZE:]
 
@@ -47,8 +48,8 @@ def main():
     for i, lb in enumerate(labels, 1):
         d = lb["docid"]
         if d not in cache:
-            _, rows, polys, _, sec = ocr.read_doc(str(ROOT / f"data/images/{d}.png"))
-            cache[d] = {"docid": d, "rows": rows, "n_box": len(polys), "sec": sec}
+            r = ocr.read_doc(str(ROOT / f"data/images/{d}.png"))
+            cache[d] = {"docid": d, "rows": r["rows"], "n_box": len(r["polys"]), "sec": r["sec"]}
             with cache_file.open("a", encoding="utf8") as f:
                 f.write(json.dumps(cache[d], ensure_ascii=False) + "\n")
             print(f"{i}/{len(labels)} {d} {sec:.1f}s")
@@ -57,6 +58,7 @@ def main():
         preds.append({
             "docid": d, "loai": lb["loai"], "sec": round(cache[d]["sec"], 2),
             "so_gt": lb["so_ky_hieu"], "so_pred": p["so_ky_hieu"], "so_ok": key_so(p["so_ky_hieu"]) == key_so(lb["so_ky_hieu"]),
+            "so_ok_bare": ocr.bare(key_so(p["so_ky_hieu"])) == ocr.bare(key_so(lb["so_ky_hieu"])),
             "ngay_gt": lb["ngay"], "ngay_pred": p["ngay"], "ngay_ok": p["ngay"] == lb["ngay"],
             "ty_gt": gt_ty, "ty_pred": p["trich_yeu"],
             # CER cắt ở 1: đoán rỗng hoặc lạc đề không được phạt quá 100%
@@ -73,7 +75,7 @@ def main():
     n = len(preds)
     avg = lambda k: sum(p[k] for p in preds) / n
     print(f"\n== {name}: {n} văn bản ==")
-    print(f"Số ký hiệu đúng hoàn toàn : {avg('so_ok'):.1%}")
+    print(f"Số ký hiệu đúng hoàn toàn : {avg('so_ok'):.1%}   (bỏ dấu, Đ=D: {avg('so_ok_bare'):.1%})")
     print(f"Ngày ban hành đúng        : {avg('ngay_ok'):.1%}")
     print(f"Trích yếu CER             : {avg('ty_cer'):.3f}   (bỏ dấu: {avg('ty_cer_bare'):.3f})")
     print(f"Trích yếu CER < 0.1       : {sum(p['ty_cer'] < 0.1 for p in preds) / n:.1%}")

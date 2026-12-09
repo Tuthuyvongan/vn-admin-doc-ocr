@@ -1,5 +1,13 @@
-# Thư viện cho app_todo.py / app.py (môi trường paddleenv, Python 3.11–3.13; khuyên dùng 3.12)
+# Python 3.10–3.13 (PaddlePaddle 3.2 chưa có bản cho 3.14). Ghim phiên bản: PaddleOCR 3.x đổi API giữa các bản.
 paddlepaddle==3.2.0
 paddleocr==3.7.0
-gradio>=5,<6
-pydantic>=2
+fastapi
+uvicorn
+python-multipart
+pymupdf
+requests
+jiwer
+pyyaml
+# VietOCR cài riêng (ghim gdown cũ, đè thư viện của Paddle), xem README:
+#   pip install --no-deps vietocr==0.3.13 && pip install einops prefetch_generator
+#   pip install torch torchvision --index-url https://download.pytorch.org/whl/cpu

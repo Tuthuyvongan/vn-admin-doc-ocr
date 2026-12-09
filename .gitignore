@@ -4,3 +4,5 @@ private/
 *env/
 __pycache__/
 runs/
+models/
+results/server.log

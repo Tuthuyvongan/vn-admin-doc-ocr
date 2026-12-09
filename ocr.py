@@ -36,6 +36,11 @@ def crop_line(img, poly):
 
 def group_rows(texts, polys):
     """Xếp khung thành hàng từ trên xuống, trong hàng từ trái sang phải (Buổi 21)."""
+    return [[texts[i] for i in r] for r in row_order(polys)]
+
+
+def row_order(polys):
+    """Chỉ số khung theo hàng: list hàng, mỗi hàng list chỉ số từ trái sang phải."""
     P = np.array(polys, float)
     angle = np.median(np.arctan2(P[:, 1, 1] - P[:, 0, 1], P[:, 1, 0] - P[:, 0, 0]))
     center = P.mean(axis=1)
@@ -48,7 +53,7 @@ def group_rows(texts, polys):
             rows[-1].append(i)
         else:
             rows.append([i])
-    return [[texts[i] for i in sorted(r, key=lambda i: u[i])] for r in rows]
+    return [sorted(r, key=lambda i: u[i]) for r in rows]
 
 
 def norm(s):
@@ -64,60 +69,122 @@ def bare(s):
 LOAI = {bare(x) for x in LOAI_RAW}
 
 
+SO_RE = re.compile(r"([0-9A-Za-z]{1,5}(?: [0-9]{1,4})?)\s*/\s*((?:\d{4}\s*/\s*)?[A-ZĐ][A-Za-zĐđ0-9\-]*[A-Za-z0-9])")
+NGAY_RE = re.compile(r"ngày\s*(\d{1,2})\D{0,3}tháng\s*(\d{1,2})\D{0,3}năm\s*(\d{4})", re.I)
+
+
+def is_loai(cell):
+    return re.sub(r"[^A-Z ]", "", bare(cell)).strip() in LOAI
+
+
+def is_stamp(cell):
+    """Chữ trong dấu "ĐẾN" của văn thư: "Ngày: 27/02...", "Giờ:", "ĐẾN", hay chuỗi toàn dấu chấm."""
+    b = bare(cell)
+    return bool(re.match(r"^(NGAY|GIO|DEN|SO)\b\W", b + " ")) or cell.count(".") >= 4
+
+
+def head_end_of(rows):
+    """Phần đầu trang: từ đầu tới dòng tên loại / "Kính gửi" / "Căn cứ". Ngày và số chỉ tìm ở đây,
+    vì phần "Căn cứ ..." bên dưới cũng đầy số hiệu và ngày tháng của văn bản khác."""
+    return next((i for i, r in enumerate(rows) if i > 1 and (any(is_loai(c) for c in r)
+                 or bare(r[0]).startswith(("KINH G", "CAN CU")))), min(len(rows), 10))
+
+
 def extract(rows):
     """Hàng chữ (mỗi hàng là list ô) → dict 3 trường. Không bắt được thì để chuỗi rỗng."""
-    lines = [norm(" ".join(r)) for r in rows]
     out = {"so_ky_hieu": "", "ngay": "", "trich_yeu": ""}
+    head_end = head_end_of(rows)
+    head = rows[:head_end]
 
-    for l in lines:
-        m = re.search(r"\bS[ốôoó6ô]\s*[:;.,]?\s*([0-9A-Za-zĐđ][0-9A-Za-zĐđ/\-. ]*)", l)   # OCR hay đọc "Số" thành "S6"
-        if m and "/" in m.group(1):
-            out["so_ky_hieu"] = re.sub(r"\s+", "", m.group(1)).strip(".-")
+    for r in head:
+        for c in r:
+            m = SO_RE.search(c)
+            if m and "ngày" not in c and "@" not in c:
+                out["so_ky_hieu"] = (m.group(1) + "/" + m.group(2)).replace(" ", "")
+                break
+        if out["so_ky_hieu"]:
             break
-    for l in lines:
-        m = re.search(r"ngày\s*(\d{1,2})\D{0,3}tháng\s*(\d{1,2})\D{0,3}năm\s*(\d{4})", l, re.I)
+    for r in head:
+        m = NGAY_RE.search(" ".join(r))
         if m:
             d, mo, y = m.groups()
             out["ngay"] = f"{int(d):02d}-{int(mo):02d}-{y}"
             break
 
     # Công văn: trích yếu nằm dưới số, bắt đầu bằng "V/v", hết ở "Kính gửi"
-    for i, l in enumerate(lines):
-        m = re.search(r"\bV/v\b\.?\s*(.*)", l)
+    for i, r in enumerate(rows[:head_end + 1]):
+        m = re.search(r"\bV/v\b\.?\s*(.*)", r[0])
         if m:
             part = [m.group(1)] + [rows[j][0] for j in range(i + 1, min(i + 4, len(rows)))]
             out["trich_yeu"] = re.split(r"Kính g", norm(" ".join(part)), flags=re.I)[0].strip(" .;")
             return out
 
     # Văn bản khác: tên loại in hoa, trích yếu là các dòng ngay dưới, hết ở "Căn cứ" hoặc dòng in hoa (chức danh).
-    # Dấu "ĐẾN" của văn thư hay nằm bên trái cùng hàng, nên xét từng ô và lấy ô phải nhất.
-    for i, r in enumerate(rows):
-        if i > 1 and any(bare(c.strip(": ")) in LOAI for c in r):
-            part = []
-            for r2 in rows[i + 1:i + 5]:
-                l2 = norm(r2[-1])
-                if l2.lower().startswith(("căn cứ", "căn cú")) or (l2.isupper() and len(l2) > 4) or not re.search(r"\w", l2):
-                    break
-                part.append(l2)
-            out["trich_yeu"] = norm(" ".join(part))
-            break
+    # Dấu "ĐẾN" của văn thư hay nằm bên trái cùng hàng, nên lấy ô phải nhất.
+    if head_end < len(rows) and any(is_loai(c) for c in rows[head_end]):
+        part = []
+        for r2 in rows[head_end + 1:head_end + 5]:
+            l2 = norm(r2[-1])
+            if is_stamp(l2):
+                continue
+            if bare(l2).startswith("CAN CU") or (l2.isupper() and len(l2) > 4) or not re.search(r"\w", l2):
+                break
+            part.append(l2)
+        out["trich_yeu"] = norm(" ".join(part))
     return out
 
 
+MODELS = __import__("pathlib").Path(__file__).parent / "models"
+_recognize = None   # None: dùng PaddleOCR rec; khác None: hàm list ảnh BGR → list chữ
+
+
+CASCADE_EXTRA = 5   # số hàng sau ranh giới đầu trang cũng đọc lại (đủ cho trích yếu 2–4 dòng)
+_cascade = False
+
+
+def use_vietocr(cascade=False):
+    """Đổi bước đọc chữ sang VietOCR vgg-transformer (weights từ GitHub Releases của pbcquoc/vietocr).
+    cascade=True: PaddleOCR đọc hết trước, VietOCR chỉ đọc lại các khung ở đầu trang + trích yếu."""
+    global _recognize, _cascade
+    _cascade = cascade
+    import yaml
+    from PIL import Image
+    from vietocr.tool.config import Cfg
+    from vietocr.tool.predictor import Predictor
+    cfg = {}
+    for f in ["base.yml", "vgg-transformer.yml"]:
+        cfg.update(yaml.safe_load((MODELS / f).read_text(encoding="utf8")))
+    cfg["weights"] = str(MODELS / "vgg-transformer.pth")
+    cfg["cnn"]["pretrained"] = False      # đã có weights đầy đủ, không tải backbone ImageNet
+    cfg["device"] = "cpu"
+    pred = Predictor(Cfg(cfg))
+    _recognize = lambda crops: pred.predict_batch([Image.fromarray(c[:, :, ::-1]) for c in crops])
+
+
 def read_doc(path_or_img):
-    """Ảnh trang 1 → (dict trường, list hàng chữ, polys, ảnh nửa trên, số giây)."""
+    """Ảnh trang 1 (đường dẫn hoặc mảng BGR) → dict: fields, rows, polys, texts, img (nửa trên), sec."""
     img = cv2.imread(path_or_img) if isinstance(path_or_img, str) else path_or_img
     img = img[: int(img.shape[0] * TOP)]
     t = time.time()
     polys = det.predict(img, batch_size=1)[0].json["res"]["dt_polys"]
     if len(polys) == 0:
-        return {"so_ky_hieu": "", "ngay": "", "trich_yeu": ""}, [], [], img, time.time() - t
-    texts = [o.json["res"]["rec_text"] for o in rec.predict([crop_line(img, p) for p in polys], batch_size=16)]
-    rows = group_rows(texts, polys)
-    return extract(rows), rows, polys, img, time.time() - t
+        return {"fields": extract([]), "rows": [], "order": [], "polys": [], "texts": [], "img": img, "sec": time.time() - t}
+    crops = [crop_line(img, p) for p in polys]
+    order = row_order(polys)
+    if _recognize and not _cascade:
+        texts = _recognize(crops)
+    else:
+        texts = [o.json["res"]["rec_text"] for o in rec.predict(crops, batch_size=16)]
+        if _recognize:   # cascade: đọc lại bằng VietOCR chỉ vùng cần trích
+            rows = [[texts[i] for i in r] for r in order]
+            idx = [i for r in order[:head_end_of(rows) + 1 + CASCADE_EXTRA] for i in r]
+            for i, txt in zip(idx, _recognize([crops[i] for i in idx])):
+                texts[i] = txt
+    rows = [[texts[i] for i in r] for r in order]
+    return {"fields": extract(rows), "rows": rows, "order": [i for r in order for i in r], "polys": polys, "texts": texts, "img": img, "sec": time.time() - t}
 
 
 if __name__ == "__main__":
     for p in sys.argv[1:]:
-        fields, rows, _, _, sec = read_doc(p)
-        print(p, f"{sec:.1f}s", fields)
+        r = read_doc(p)
+        print(p, f"{r['sec']:.1f}s", r["fields"])
