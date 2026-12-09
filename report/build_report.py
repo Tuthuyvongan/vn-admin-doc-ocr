@@ -141,9 +141,9 @@ def content():
 
     h1("1. Giới thiệu bài toán")
     h2("1.1. Bối cảnh")
-    p("Văn thư ở các cơ quan nhà nước hằng ngày nhận văn bản đến dưới dạng bản scan hoặc PDF có chữ ký số. Với mỗi văn bản, "
-      "văn thư phải đăng ký vào sổ văn bản đến trên phần mềm quản lý văn bản, tức là nhập tay số ký hiệu, ngày ban hành, cơ quan "
-      "ban hành và trích yếu. Việc nhập này lặp lại, dễ gõ sai số ký hiệu và tốn thời gian khi văn bản đến nhiều.")
+    p("Khi đưa một văn bản hành chính vào phần mềm quản lý, người nhập phải gõ tay số ký hiệu, ngày ban hành, cơ quan ban hành "
+      "và trích yếu từ bản scan hoặc tệp PDF. Việc nhập này lặp lại với từng văn bản, dễ gõ sai số ký hiệu và tốn thời gian "
+      "khi số văn bản lớn.")
     p("Theo Nghị định 30/2020/NĐ-CP về công tác văn thư, các thành phần này luôn nằm ở vị trí cố định trên trang đầu: số ký hiệu "
       "dưới tên cơ quan bên trái, địa danh và ngày tháng bên phải, tên loại văn bản và trích yếu ở giữa. Bố cục cố định này cho "
       "phép tách bài toán thành hai bước: tìm và đọc chữ trên trang (OCR), rồi dùng quy tắc thể thức để lấy đúng trường cần.")
