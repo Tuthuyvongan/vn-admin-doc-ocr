@@ -322,84 +322,37 @@ def content():
 
 
 # ---------- Trang bìa ----------
-def cover_html():
-    """Bìa A4 dựng bằng HTML: nền tím than có tia sáng, minh họa trang văn bản với khung nhận dạng, khối tiêu đề tím."""
-    import math
-    e = html.escape
-    cx, cy = 300, 430
-    rays = []
-    for i in range(220):
-        a = i / 220 * 2 * math.pi
-        r1 = 190 + (i * 37 % 60)
-        r2 = r1 + 90 + (i * 53 % 230)
-        op = 0.10 + (i * 29 % 50) / 160
-        col = "#7c83ff" if i % 3 else "#c084fc"
-        rays.append(f'<line x1="{cx + r1 * math.cos(a):.1f}" y1="{cy + r1 * math.sin(a):.1f}" x2="{cx + r2 * math.cos(a):.1f}" '
-                    f'y2="{cy + r2 * math.sin(a):.1f}" stroke="{col}" stroke-opacity="{op:.2f}" stroke-width="1"/>')
-    dots = "".join(f'<circle cx="{(i * 97) % 794}" cy="{(i * 211) % 760}" r="{0.6 + (i % 3) * 0.5}" fill="#a5b4fc" '
-                   f'fill-opacity="{0.15 + (i % 5) / 12:.2f}"/>' for i in range(160))
-    waves = "".join(f'<path d="M -20 {980 + k * 9} C 200 {900 + k * 14}, 420 {1080 - k * 6}, 820 {930 + k * 11}" '
-                    f'fill="none" stroke="#8b5cf6" stroke-opacity="{0.10 + k / 60:.2f}" stroke-width="1.2"/>' for k in range(14))
-    # trang văn bản thu nhỏ, các khung nhận dạng
-    lines = [(-100, -120, 80), (20, -120, 90), (-95, -90, 60), (20, -90, 90), (-20, -45, 80), (-70, -25, 150), (-60, -5, 130),
-             (-110, 30, 220), (-110, 50, 220), (-110, 70, 180), (-110, 95, 220), (-110, 115, 200)]
-    doc_svg = "".join(f'<rect x="{cx + x}" y="{cy + y}" width="{w}" height="11" rx="2" fill="#2dd4bf" fill-opacity=".14" '
-                      f'stroke="{"#fbbf24" if k in (2, 3, 5, 6) else "#2dd4bf"}" stroke-width="1.3"/>' for k, (x, y, w) in enumerate(lines))
-    return f"""<!doctype html><html lang="vi"><meta charset="utf-8"><style>
-    @page {{ size: A4; margin: 0; }}
-    * {{ box-sizing: border-box; }}
-    body {{ margin: 0; width: 794px; height: 1123px; overflow: hidden; font-family: 'Segoe UI', Arial, sans-serif; color: #eef0ff;
-           background: radial-gradient(ellipse at 38% 38%, #1c1a5e 0%, #110f3d 45%, #0a0826 100%); position: relative; }}
-    svg.bg {{ position: absolute; inset: 0; }}
-    .brand {{ position: absolute; top: 58px; right: 60px; text-align: right; }}
-    .brand b {{ display: block; font-size: 25px; letter-spacing: .14em; font-weight: 700; }}
-    .brand span {{ font-size: 11.5px; letter-spacing: .18em; color: #c7cbff; }}
-    .box {{ position: absolute; left: 70px; right: 60px; top: 655px; padding: 34px 40px 30px; background: rgba(81, 70, 229, .92);
-           box-shadow: 0 0 60px rgba(124, 131, 255, .35); }}
-    .box:before, .box:after {{ content: ""; position: absolute; left: 12%; right: 12%; height: 2px;
-           background: linear-gradient(90deg, transparent, #e0e7ff, transparent); }}
-    .box:before {{ top: -1px; }} .box:after {{ bottom: -1px; }}
-    .kind {{ font-size: 17px; font-weight: 300; letter-spacing: .22em; margin: 0 0 12px; color: #e0e7ff; }}
-    h1 {{ margin: 0; font-size: 37px; line-height: 1.16; font-weight: 800; letter-spacing: -.005em; text-wrap: balance; }}
-    .sub {{ margin: 14px 0 0; font-size: 16px; font-style: italic; color: #e0e7ff; }}
-    .who {{ position: absolute; left: 70px; top: 985px; font-size: 15px; line-height: 1.75; color: #c7cbff; }}
-    .who b {{ color: #fff; font-weight: 600; }}
-    .when {{ position: absolute; right: 60px; bottom: 52px; font-size: 15px; color: #c7cbff; }}
-    </style><body>
-    <svg class="bg" width="794" height="1123" viewBox="0 0 794 1123">
-      <defs><radialGradient id="g" cx="50%" cy="50%" r="50%"><stop offset="0" stop-color="#6366f1" stop-opacity=".35"/>
-      <stop offset="1" stop-color="#6366f1" stop-opacity="0"/></radialGradient></defs>
-      {dots}
-      <circle cx="{cx}" cy="{cy}" r="330" fill="url(#g)"/>
-      {''.join(rays)}
-      <circle cx="{cx}" cy="{cy}" r="185" fill="none" stroke="#60a5fa" stroke-opacity=".55" stroke-width="10" stroke-dasharray="60 14 120 10 30 18"/>
-      <circle cx="{cx}" cy="{cy}" r="168" fill="none" stroke="#a78bfa" stroke-opacity=".35" stroke-width="3"/>
-      <rect x="{cx - 125}" y="{cy - 150}" width="250" height="300" rx="6" fill="#f8fafc" fill-opacity=".07" stroke="#c7d2fe" stroke-opacity=".7" stroke-width="1.5"/>
-      {doc_svg}
-      {waves}
-    </svg>
-    <div class="brand"><b>CYBERSOFT ACADEMY</b><span>MACHINE &amp; DEEP LEARNING 06</span></div>
-    <div class="box"><p class="kind">BÁO CÁO ĐỒ ÁN CUỐI KHÓA</p>
-      <h1>Đọc số ký hiệu, ngày ban hành và trích yếu từ ảnh scan văn bản hành chính</h1>
-      <p class="sub">Text detection và text recognition với PaddleOCR, Tesseract, VietOCR</p></div>
-    <div class="who">Học viên&nbsp;&nbsp;<b>{e(INFO['ho_ten'])}</b><br>Lớp&nbsp;&nbsp;<b>{e(INFO['lop'])}</b></div>
-    <div class="when">{e(INFO['thoi_gian'])}</div>
-    </body></html>"""
+# (chữ, cỡ, đậm, nghiêng, khoảng trống phía trên tính bằng pt) — dùng chung cho DOCX và PDF
+COVER = [
+    ("CYBERSOFT ACADEMY", 14, True, False, 0),
+    ("KHÓA HỌC MACHINE & DEEP LEARNING 06", 13, True, False, 0),
+    ("BÁO CÁO ĐỒ ÁN CUỐI KHÓA", 20, True, False, 150),
+    ("ĐỌC SỐ KÝ HIỆU, NGÀY BAN HÀNH VÀ TRÍCH YẾU\nTỪ ẢNH SCAN VĂN BẢN HÀNH CHÍNH", 16, True, False, 18),
+    ("Text detection và text recognition với PaddleOCR, Tesseract, VietOCR", 13, False, True, 8),
+    ("Học viên: {ho_ten}", 13, False, False, 110),
+    ("Lớp: {lop}", 13, False, False, 4),
+    ("{thoi_gian}", 13, False, True, 150),
+]
+
+
+def cover_items():
+    for text, size, bold, italic, before in COVER:
+        yield text.format(**INFO), size, bold, italic, before
 
 
 def make_cover():
-    """Ra report/fig/cover.png (chèn DOCX) và cover.pdf tạm (ghép vào đầu PDF)."""
+    """Bìa chữ căn giữa, in riêng thành report/fig/cover.pdf rồi ghép vào đầu PDF (bìa không đánh số trang)."""
     from playwright.sync_api import sync_playwright
+    body = "".join(f'<p style="font-size:{size}pt;font-weight:{700 if bold else 400};font-style:{"italic" if italic else "normal"};'
+                   f'margin:{before}pt 0 0">{html.escape(t).replace(chr(10), "<br>")}</p>' for t, size, bold, italic, before in cover_items())
+    page = (f'<!doctype html><html lang="vi"><meta charset="utf-8"><style>@page{{size:A4;margin:2cm 2cm 2cm 3cm}}'
+            f'body{{margin:0;font-family:"Times New Roman",serif;text-align:center;line-height:1.35}}</style><body>{body}</body></html>')
     tmp = FIG / "cover.html"
-    tmp.write_text(cover_html(), encoding="utf8")
+    tmp.write_text(page, encoding="utf8")
     with sync_playwright() as pw:
         b = pw.chromium.launch(channel="msedge")
         try:
-            pg = b.new_page(viewport={"width": 794, "height": 1123}, device_scale_factor=3)
-            pg.goto(tmp.as_uri())
-            pg.screenshot(path=str(FIG / "cover.png"))
-            pg.pdf(path=str(FIG / "cover.pdf"), width="210mm", height="297mm", print_background=True,
-                   margin={"top": "0", "bottom": "0", "left": "0", "right": "0"})
+            pg = b.new_page(); pg.goto(tmp.as_uri()); pg.pdf(path=str(FIG / "cover.pdf"), format="A4", prefer_css_page_size=True)
         finally:
             b.close()
     tmp.unlink()
@@ -432,17 +385,17 @@ def to_docx(blocks, path):
         if text.startswith("["):
             run.font.color.rgb = RGBColor(0xC0, 0, 0)
 
-    # trang bìa: ảnh tràn trang, section riêng không lề, không số trang
+    # trang bìa: chữ căn giữa ở section 1 (không số trang); nội dung ở section 2, đánh số từ 1
     from docx.enum.section import WD_SECTION
-    sec.top_margin = sec.bottom_margin = sec.left_margin = sec.right_margin = Cm(0)
-    sec.header_distance = sec.footer_distance = Cm(0)
     sec.different_first_page_header_footer = True
-    para = doc.paragraphs[0] if doc.paragraphs else doc.add_paragraph()
-    para.paragraph_format.space_after = Pt(0); para.paragraph_format.line_spacing = 1
-    para.add_run().add_picture(str(FIG / "cover.png"), width=Cm(21), height=Cm(29.6))
+    for t, size, bold, italic, before in cover_items():
+        para = doc.add_paragraph(); para.alignment = WD_ALIGN_PARAGRAPH.CENTER
+        pf = para.paragraph_format; pf.first_line_indent = Cm(0); pf.left_indent = Cm(0); pf.space_before = Pt(before); pf.space_after = Pt(0)
+        for k, line in enumerate(t.split("\n")):
+            if k:
+                para.add_run().add_break()
+            r = para.add_run(line); r.bold = bold; r.italic = italic; r.font.size = Pt(size)
     body = doc.add_section(WD_SECTION.NEW_PAGE)
-    body.top_margin, body.bottom_margin, body.left_margin, body.right_margin = Cm(2), Cm(2), Cm(3), Cm(2)
-    body.header_distance = body.footer_distance = Cm(1.2)
     body.different_first_page_header_footer = False
     body.footer.is_linked_to_previous = False
     pg = body._sectPr.makeelement(qn("w:pgNumType"), {qn("w:start"): "1"}); body._sectPr.append(pg)
