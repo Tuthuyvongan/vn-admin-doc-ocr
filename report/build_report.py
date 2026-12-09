@@ -22,7 +22,7 @@ INFO = {
     "github": "https://github.com/Tuthuyvongan/vn-admin-doc-ocr",
     "colab": "https://colab.research.google.com/github/Tuthuyvongan/vn-admin-doc-ocr/blob/main/deploy_colab.ipynb",
     "video": "[Link video trên Google Drive]",
-    "drive": "https://drive.google.com/drive/folders/1n215Mc19zdao1txAtca24tz2JsKVpW2x?usp=drive_link",
+    "drive": "https://drive.google.com/drive/folders/1n215Mc19zdao1txAtca24tz2JsKVpW2x",
 }
 RECS = [("tesseract", "Tesseract 5 (vie)"), ("paddle", "PaddleOCR latin"), ("vietocr", "VietOCR"), ("cascade", "Cascade")]
 TRECS = [x for x in RECS if x[0] != "vietocr"]   # VietOCR đọc cả trang chỉ chấm trên dev (xem mục 4.3)
@@ -316,7 +316,7 @@ def content():
     table(["Sản phẩm", "Đường dẫn"], [
         ["Mã nguồn (GitHub)", INFO["github"]],
         ["Demo chạy trên Colab", INFO["colab"]],
-        ["Báo cáo, dữ liệu, video (Google Drive)", INFO["drive"]],
+        ["Báo cáo, dữ liệu, video (Drive)", INFO["drive"]],
     ], "Bảng 10. Đường dẫn sản phẩm")
     return B
 
@@ -373,8 +373,20 @@ def to_docx(blocks, path):
     for sname in ["Normal", "Heading 1", "Heading 2", "List Bullet", "Caption"]:
         st = doc.styles[sname]
         st.font.name = "Times New Roman"
-        st.element.rPr.rFonts.set(qn("w:eastAsia"), "Times New Roman")
+        rf = st.element.rPr.rFonts
+        for a in ("asciiTheme", "hAnsiTheme", "eastAsiaTheme", "cstheme"):  # chủ đề (Calibri) đè lên tên font
+            rf.attrib.pop(qn("w:" + a), None)
+        for a in ("ascii", "hAnsi", "eastAsia", "cs"):
+            rf.set(qn("w:" + a), "Times New Roman")
         st.font.color.rgb = RGBColor(0, 0, 0)
+    for rf in doc.styles.element.iter(qn("w:rFonts")):  # mọi kiểu chữ (kể cả bảng, tiêu đề phụ) dùng Times New Roman
+        rf.attrib.clear()
+        for a in ("ascii", "hAnsi", "eastAsia", "cs"):
+            rf.set(qn("w:" + a), "Times New Roman")
+    dflt = doc.styles.element.find(qn("w:docDefaults")).find(qn("w:rPrDefault")).find(qn("w:rPr")).find(qn("w:rFonts"))
+    dflt.attrib.clear()
+    for a in ("ascii", "hAnsi", "eastAsia", "cs"):
+        dflt.set(qn("w:" + a), "Times New Roman")
     doc.styles["Normal"].font.size = Pt(13)
     doc.styles["Normal"].paragraph_format.space_after = Pt(6)
     doc.styles["Normal"].paragraph_format.line_spacing = 1.2
@@ -414,6 +426,16 @@ def to_docx(blocks, path):
             _, head, rows, cap = b
             c = doc.add_paragraph(cap, style="Caption"); c.alignment = WD_ALIGN_PARAGRAPH.CENTER
             t = doc.add_table(rows=1, cols=len(head)); t.style = "Table Grid"; t.alignment = WD_TABLE_ALIGNMENT.CENTER
+            t.autofit = False
+            # cột vừa chữ (dòng dài thì xuống dòng sau ~24 ký tự); cột đường dẫn lấy phần còn lại; bảng tối đa 16 cm
+            col = lambda i: [str(r[i]) for r in [head] + rows]
+            nat = [min(max(map(len, col(i))), 24) * 0.21 + 0.6 for i in range(len(head))]
+            link = [any(v.startswith("http") for v in col(i)) for i in range(len(head))]
+            if any(link):
+                rest = 16 - sum(w for w, l in zip(nat, link) if not l)
+                nat = [rest / sum(link) if l else w for w, l in zip(nat, link)]
+            k = min(1, 16 / sum(nat))
+            colw = [Cm(w * k) for w in nat]
             for i, h in enumerate(head):
                 cell = t.rows[0].cells[i]; cell.text = ""
                 r = cell.paragraphs[0].add_run(h); r.bold = True; r.font.size = Pt(11)
@@ -421,7 +443,12 @@ def to_docx(blocks, path):
                 cells = t.add_row().cells
                 for i, v in enumerate(row):
                     cells[i].text = ""
-                    r = cells[i].paragraphs[0].add_run(v); r.font.size = Pt(11); red_if_placeholder(r, v)
+                    r = cells[i].paragraphs[0].add_run(v); r.font.size = Pt(10 if v.startswith("http") else 11); red_if_placeholder(r, v)
+            for row in t.rows:
+                for i, cell in enumerate(row.cells):
+                    cell.width = colw[i]
+                    for para in cell.paragraphs:
+                        para.paragraph_format.first_line_indent = Cm(0)
             doc.add_paragraph()
         elif kind == "img":
             _, ipath, cap, w = b
@@ -457,7 +484,8 @@ def to_pdf(blocks, path):
             parts.append("<ul>" + "".join(f"<li>{e(i)}</li>" for i in b[1]) + "</ul>")
         elif kind == "table":
             _, head, rows, cap = b
-            parts.append(f'<p class="cap">{e(cap)}</p><table class="t"><tr>' + "".join(f"<th>{e(h)}</th>" for h in head) + "</tr>"
+            links = " links" if any(str(v).startswith("http") for r in rows for v in r) else ""
+            parts.append(f'<p class="cap">{e(cap)}</p><table class="t{links}"><tr>' + "".join(f"<th>{e(h)}</th>" for h in head) + "</tr>"
                          + "".join("<tr>" + "".join(f"<td>{ph(v)}</td>" for v in r) + "</tr>" for r in rows) + "</table>")
         elif kind == "img":
             _, p, cap, w = b
@@ -483,6 +511,8 @@ def to_pdf(blocks, path):
     table.t {{ border-collapse: collapse; margin: 0 auto 10pt; font-size: 11pt; page-break-inside: avoid; }}
     table.t th, table.t td {{ border: 1px solid #000; padding: 3px 6px; vertical-align: top; }}
     table.t th {{ background: #f0f0f0; }}
+    table.links td:first-child {{ width: 5cm; }}
+    table.links td:last-child {{ font-size: 10pt; }}
     figure {{ margin: 10pt 0; text-align: center; page-break-inside: avoid; }}
     figcaption {{ font-style: italic; margin-top: 4pt; }}
     .ph {{ color: #c00000; }}
