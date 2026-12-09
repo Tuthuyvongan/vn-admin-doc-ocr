@@ -27,11 +27,13 @@ def key_so(s):
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--dev", action="store_true")
-    ap.add_argument("--rec", default="paddle", choices=["paddle", "vietocr", "cascade"])
+    ap.add_argument("--rec", default="paddle", choices=["paddle", "vietocr", "cascade", "tesseract"])
     a = ap.parse_args()
 
     import ocr
-    if a.rec != "paddle":
+    if a.rec == "tesseract":
+        ocr.use_tesseract()
+    elif a.rec != "paddle":
         ocr.use_vietocr(cascade=a.rec == "cascade")
     labels = [json.loads(l) for l in (ROOT / "data/labels.jsonl").open(encoding="utf8")]
     labels = labels[:DEV_SIZE] if a.dev else labels[DEV_SIZE:]

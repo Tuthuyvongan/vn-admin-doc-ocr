@@ -6,7 +6,9 @@ Quy trình (theo Buổi 20–21): cắt nửa trên trang → PaddleOCR tìm khu
 Dùng:  from ocr import read_doc;  read_doc("data/images/212946.png")
 Chạy:  python ocr.py anh1.png anh2.png
 """
+import os
 import re
+import shutil
 import sys
 import time
 import unicodedata
@@ -140,6 +142,17 @@ _recognize = None   # None: dùng PaddleOCR rec; khác None: hàm list ảnh BGR
 
 CASCADE_EXTRA = 5   # số hàng sau ranh giới đầu trang cũng đọc lại (đủ cho trích yếu 2–4 dòng)
 _cascade = False
+
+
+def use_tesseract():
+    """Đổi bước đọc chữ sang Tesseract 5 + gói vie (cách UseAICheckDocs đang dùng): mốc so sánh."""
+    global _recognize, _cascade
+    import pytesseract
+    if os.name == "nt" and not shutil.which("tesseract"):
+        pytesseract.pytesseract.tesseract_cmd = r"C:\Program Files\Tesseract-OCR\tesseract.exe"
+    _cascade = False
+    # psm 7: ảnh là đúng một dòng chữ, khớp với khung PaddleOCR cắt ra
+    _recognize = lambda crops: [pytesseract.image_to_string(c[:, :, ::-1], lang="vie", config="--psm 7").strip() for c in crops]
 
 
 def use_vietocr(cascade=False):

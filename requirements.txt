@@ -7,6 +7,7 @@ python-multipart
 pymupdf
 requests
 jiwer
+pytesseract
 pyyaml
 # VietOCR cài riêng (ghim gdown cũ, đè thư viện của Paddle), xem README:
 #   pip install --no-deps vietocr==0.3.13 && pip install einops prefetch_generator
