@@ -7,6 +7,7 @@ Số liệu đọc từ results/*.csv, results/det_metrics.json, results/speed.j
 import csv
 import html
 import json
+import re
 from collections import Counter
 from pathlib import Path
 
@@ -427,6 +428,7 @@ def to_docx(blocks, path):
             c = doc.add_paragraph(cap, style="Caption"); c.alignment = WD_ALIGN_PARAGRAPH.CENTER
             t = doc.add_table(rows=1, cols=len(head)); t.style = "Table Grid"; t.alignment = WD_TABLE_ALIGNMENT.CENTER
             t.autofit = False
+            nc = num_cols(rows)
             # cột vừa chữ (dòng dài thì xuống dòng sau ~24 ký tự); cột đường dẫn lấy phần còn lại; bảng tối đa 16 cm
             col = lambda i: [str(r[i]) for r in [head] + rows]
             nat = [min(max(map(len, col(i))), 24) * 0.21 + 0.6 for i in range(len(head))]
@@ -449,6 +451,8 @@ def to_docx(blocks, path):
                     cell.width = colw[i]
                     for para in cell.paragraphs:
                         para.paragraph_format.first_line_indent = Cm(0)
+                        if i in nc or row is t.rows[0]:
+                            para.alignment = WD_ALIGN_PARAGRAPH.CENTER
             doc.add_paragraph()
         elif kind == "img":
             _, ipath, cap, w = b
@@ -465,6 +469,14 @@ def to_docx(blocks, path):
         else:
             el = run._r.makeelement(qn("w:instrText"), {}); el.text = text; run._r.append(el)
     doc.save(path)
+
+
+def num_cols(rows):
+    """Chỉ số các cột chứa số (căn giữa): mọi ô bắt đầu bằng chữ số, hoặc là gạch ngang."""
+    return {i for i in range(len(rows[0])) if all(re.match(r"\d|[–-]$", str(r[i]).strip()) for r in rows)}
+
+
+assert num_cols([["Quyết định", "97"], ["Tổng", "305"]]) == {1}
 
 
 # ---------- Xuất HTML → PDF ----------
@@ -485,8 +497,10 @@ def to_pdf(blocks, path):
         elif kind == "table":
             _, head, rows, cap = b
             links = " links" if any(str(v).startswith("http") for r in rows for v in r) else ""
+            nc = num_cols(rows)
+            ctr = lambda i: ' style="text-align:center"' if i in nc else ""
             parts.append(f'<p class="cap">{e(cap)}</p><table class="t{links}"><tr>' + "".join(f"<th>{e(h)}</th>" for h in head) + "</tr>"
-                         + "".join("<tr>" + "".join(f"<td>{ph(v)}</td>" for v in r) + "</tr>" for r in rows) + "</table>")
+                         + "".join("<tr>" + "".join(f"<td{ctr(i)}>{ph(v)}</td>" for i, v in enumerate(r)) + "</tr>" for r in rows) + "</table>")
         elif kind == "img":
             _, p, cap, w = b
             if Path(p).exists():
