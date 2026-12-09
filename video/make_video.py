@@ -109,12 +109,12 @@ def scenes():
 CSS = """
 body{margin:0;width:1920px;height:1080px;background:#0b1120;color:#edf2fa;font-family:'Segoe UI',sans-serif;overflow:hidden}
 body:before{content:"";position:absolute;inset:0;opacity:.35;background-image:linear-gradient(#29344a 1px,transparent 1px),linear-gradient(90deg,#29344a 1px,transparent 1px);background-size:64px 64px;mask-image:radial-gradient(ellipse at 50% 0,#000 20%,transparent 75%)}
-.wrap{position:relative;padding:90px 120px;height:100%;box-sizing:border-box;display:flex;flex-direction:column}
+.wrap{position:relative;padding:70px 120px 250px;height:100%;box-sizing:border-box;display:flex;flex-direction:column}
 h1{font-size:76px;margin:0 0 20px;letter-spacing:-.02em;line-height:1.15} h1 span{color:#2dd4bf}
 h2{font-size:54px;margin:0 0 36px} h2 small{display:block;font-size:26px;color:#a1aec4;font-weight:400;margin-top:8px}
 p{font-size:32px;color:#a1aec4;margin:0}
-.card{background:#fff;border-radius:20px;padding:24px;display:flex;justify-content:center;align-items:center}
-.card img{max-width:100%;max-height:100%}
+.card{background:#fff;border-radius:20px;padding:24px;display:flex;justify-content:center;align-items:center;min-height:0;overflow:hidden}
+.card img{max-width:100%;max-height:100%;min-height:0;object-fit:contain}
 .stats{display:flex;gap:28px;margin-top:20px}
 .stat{flex:1;background:#101728;border:1px solid #29344a;border-radius:20px;padding:34px;border-top:4px solid #2dd4bf}
 .stat b{display:block;font-size:84px;color:#2dd4bf;font-family:Consolas,monospace} .stat span{font-size:28px;color:#a1aec4}
@@ -128,10 +128,11 @@ def slide_html(kind):
     t = R.get
     det = next((d for d in R.DET if d["box_thresh"] == 0.6 and d["unclip_ratio"] == 1.5), None)
     n_all = len(R.LABELS); n_scan = sum(not l["co_lop_chu"] for l in R.LABELS)
-    img = lambda name: (R.FIG / name).as_uri()
+    import base64   # set_content không nạp được file://, nhúng ảnh thẳng vào trang
+    img = lambda name: "data:image/png;base64," + base64.b64encode((R.FIG / name).read_bytes()).decode()
     who = "" if R.INFO["ho_ten"].startswith("[") else f"<p style='margin-top:40px'>Học viên: <b style='color:#edf2fa'>{R.INFO['ho_ten']}</b></p>"
     body = {
-        "title": f"""<div style="margin:auto 0"><span class="badge">Đồ án cuối khoá ML06 · CyberSoft</span><span class="badge">Text detection + recognition</span>
+        "title": f"""<div style="margin:auto 0"><span class="badge">Đồ án cuối khóa ML06 · CyberSoft</span><span class="badge">Text detection + recognition</span>
             <h1 style="margin-top:40px">Đọc <span>số ký hiệu, ngày ban hành</span><br>và <span>trích yếu</span> từ văn bản scan</h1>
             <p>PaddleOCR · Tesseract · VietOCR · chạy trên CPU</p>{who}</div>""",
         "problem": f"""<h2>Bài toán<small>Trang 1 văn bản hành chính: tìm và đọc ba trường</small></h2>
@@ -223,7 +224,7 @@ def main():
                 s["png"] = OUT / f"s{i}.png"; pg.screenshot(path=str(s["png"])); pg.close()
             else:
                 ctx = br.new_context(viewport={"width": 1440, "height": 810}, device_scale_factor=1,
-                                     record_video_dir=str(OUT / "rec"), record_video_size={"width": W, "height": H})
+                                     record_video_dir=str(OUT / "rec"), record_video_size={"width": 1440, "height": 810})   # bằng khung trang, ffmpeg phóng lên 1080p
                 pg = ctx.new_page(); t_rec = time.time()
                 pg.goto(APP); pg.wait_for_selector(".samples button"); pg.wait_for_timeout(800)
                 t0 = time.time()
