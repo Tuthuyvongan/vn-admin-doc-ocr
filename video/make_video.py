@@ -5,6 +5,7 @@ Chạy:  py -3.11 video/make_video.py          → video/out/demo.mp4, demo.srt,
        py -3.11 video/make_video.py --text   chỉ in kịch bản để rà lời
 """
 import asyncio
+import hashlib
 import json
 import subprocess
 import sys
@@ -41,13 +42,16 @@ def scenes():
     det = next((d for d in R.DET if d["box_thresh"] == 0.6 and d["unclip_ratio"] == 1.5), None)
     return [
         {"slide": "title", "lines": [
-            say("Mỗi ngày, văn thư phải gõ lại số, ngày và trích yếu của từng văn bản đến."),
-            say("Đồ án này cho máy đọc ba thông tin đó từ ảnh scan, chạy trên máy không có GPU.",
-                "Đồ án này cho máy đọc ba thông tin đó từ ảnh scan, chạy trên máy không có gi pi u."),
+            say("Đồ án so sánh các mô hình OCR phổ biến khi trích thông tin từ văn bản hành chính tiếng Việt."),
+            say("Ba thông tin cần lấy là số ký hiệu, ngày ban hành và trích yếu."),
+            say("Điều kiện đặt ra là chạy được trên máy tính thường, không có GPU.",
+                "Điều kiện đặt ra là chạy được trên máy tính thường, không có gi pi u."),
+            say("Máy ở cơ quan hiếm khi có card đồ họa. Văn bản nội bộ cũng không nên gửi lên đám mây."),
+            say("Câu hỏi là, trên máy yếu, mô hình nào vừa đọc đúng tiếng Việt vừa đủ nhanh?"),
         ]},
         {"slide": "problem", "lines": [
             say("Đây là trang đầu một quyết định của Bộ Tài chính."),
-            say("Cần lấy ba thứ trong các ô tô cam, gồm số ký hiệu, ngày ban hành và trích yếu."),
+            say("Ba thông tin đó nằm trong các ô được tô màu cam."),
             say("Số và ngày ở đây được viết tay vào chỗ trống trên mẫu in sẵn."),
             say("Bên cạnh còn dấu đến của văn thư và khối chữ ký số, dễ làm máy đọc nhầm."),
         ]},
@@ -98,8 +102,8 @@ def scenes():
                 "Hướng tiếp theo là sinh văn bản giả có chữ viết tay để huấn luyện thêm Việt OCR."),
         ]},
         {"slide": "end", "lines": [
-            say("Vậy máy đọc được số, ngày và trích yếu từ bản scan, trên CPU, trong vài giây mỗi trang.",
-                "Vậy máy đọc được số, ngày và trích yếu từ bản scan, trên xi pi u, trong vài giây mỗi trang."),
+            say(f"Vậy trên máy không có GPU, kết hợp PaddleOCR với VietOCR cho kết quả tốt nhất, khoảng {n(t('test', b, 'sec'), 0)} giây mỗi trang.",
+                f"Vậy trên máy không có gi pi u, kết hợp PaddleOCR với VietOCR cho kết quả tốt nhất, khoảng {n(t('test', b, 'sec'), 0)} giây mỗi trang."),
             say("Mã nguồn ở GitHub. Bản demo chạy được trên Google Colab.", "Mã nguồn ở Git Hắp. Bản demo chạy được trên Google Colab."),
         ]},
     ]
@@ -194,9 +198,11 @@ def main():
 
     # 1. Giọng đọc từng câu, san độ to trong câu
     lines = [l for s in sc for l in s["lines"]]
+    # tệp giọng đặt tên theo nội dung câu: sửa, thêm câu thì chỉ đọc lại câu đổi
+    key = lambda l: "v_" + hashlib.md5(l["speak"].encode("utf8")).hexdigest()[:12]
     local = (TTS_EDGE / "data/voices" / f"{CLONE}.wav").exists()
     if local:   # đọc cả lô một lần cho khỏi nạp lại mô hình
-        jobs = [[l["speak"], str(OUT / f"l{k:02d}.raw.wav")] for k, l in enumerate(lines) if not (OUT / f"l{k:02d}.wav").exists()]
+        jobs = [[l["speak"], str(OUT / f"{key(l)}.raw.wav")] for l in lines if not (OUT / f"{key(l)}.wav").exists()]
         if jobs:
             (OUT / "jobs.json").write_text(json.dumps(jobs, ensure_ascii=False), encoding="utf8")
             subprocess.run([str(TTS_EDGE / ".venv311/Scripts/python"), str(ROOT / "video/tts_local.py"), str(TTS_EDGE), CLONE,
@@ -204,7 +210,7 @@ def main():
     k = 0
     for s in sc:
         for l in s["lines"]:
-            raw, wav = OUT / (f"l{k:02d}.raw.wav" if local else f"l{k:02d}.mp3"), OUT / f"l{k:02d}.wav"
+            raw, wav = OUT / (f"{key(l)}.raw.wav" if local else f"{key(l)}.mp3"), OUT / f"{key(l)}.wav"
             if not wav.exists():
                 if not local:
                     asyncio.run(tts(l["speak"], raw))
