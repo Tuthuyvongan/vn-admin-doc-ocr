@@ -16,14 +16,13 @@ OUT = ROOT / "report/BaoCao_DoAn_OCR_VanBan"
 
 # ---------- Thông tin trang bìa: điền vào đây ----------
 INFO = {
-    "ho_ten": "[Họ và tên học viên]",
-    "lop": "ML06 - Q1 - T3+T5",
-    "giang_vien": "[Tên giảng viên]",
+    "ho_ten": "Bùi Nguyễn Anh Thư",
+    "lop": "ML06",
     "thoi_gian": "Tháng 12 năm 2026",
     "github": "https://github.com/Tuthuyvongan/vn-admin-doc-ocr",
     "colab": "https://colab.research.google.com/github/Tuthuyvongan/vn-admin-doc-ocr/blob/main/deploy_colab.ipynb",
-    "video": "[Link video YouTube]",
-    "drive": "[Link thư mục Google Drive]",
+    "video": "[Link video trên Google Drive]",
+    "drive": "https://drive.google.com/drive/folders/1n215Mc19zdao1txAtca24tz2JsKVpW2x?usp=drive_link",
 }
 RECS = [("tesseract", "Tesseract 5 (vie)"), ("paddle", "PaddleOCR latin"), ("vietocr", "VietOCR"), ("cascade", "Cascade")]
 TRECS = [x for x in RECS if x[0] != "vietocr"]   # VietOCR đọc cả trang chỉ chấm trên dev (xem mục 4.3)
@@ -142,9 +141,9 @@ def content():
 
     h1("1. Giới thiệu bài toán")
     h2("1.1. Bối cảnh")
-    p("Văn thư ở các cơ quan nhà nước hằng ngày nhận văn bản đến dưới dạng bản scan hoặc PDF có chữ ký số. Để vào sổ văn bản đến, "
-      "cán bộ phải gõ lại số ký hiệu, ngày ban hành, cơ quan ban hành và trích yếu của từng văn bản. Việc này lặp lại, dễ gõ sai "
-      "số ký hiệu và tốn thời gian khi lượng văn bản lớn.")
+    p("Văn thư ở các cơ quan nhà nước hằng ngày nhận văn bản đến dưới dạng bản scan hoặc PDF có chữ ký số. Với mỗi văn bản, "
+      "văn thư phải đăng ký vào sổ văn bản đến trên phần mềm quản lý văn bản, tức là nhập tay số ký hiệu, ngày ban hành, cơ quan "
+      "ban hành và trích yếu. Việc nhập này lặp lại, dễ gõ sai số ký hiệu và tốn thời gian khi văn bản đến nhiều.")
     p("Theo Nghị định 30/2020/NĐ-CP về công tác văn thư, các thành phần này luôn nằm ở vị trí cố định trên trang đầu: số ký hiệu "
       "dưới tên cơ quan bên trái, địa danh và ngày tháng bên phải, tên loại văn bản và trích yếu ở giữa. Bố cục cố định này cho "
       "phép tách bài toán thành hai bước: tìm và đọc chữ trên trang (OCR), rồi dùng quy tắc thể thức để lấy đúng trường cần.")
@@ -194,10 +193,11 @@ def content():
         "Số ký hiệu: ô chữ có dạng số/năm/ký hiệu, ví dụ 16/2025/TT-BCT. Không dựa vào chữ \"Số:\" vì OCR hay đọc sai thành \"S6\", \"Só\".",
         "Ngày ban hành: mẫu \"ngày … tháng … năm …\" trong phần đầu trang.",
         "Trích yếu: các dòng ngay dưới tên loại văn bản, dừng ở \"Căn cứ\" hoặc dòng in hoa (chức danh); với công văn là đoạn sau \"V/v\". "
-        "So khớp tên loại theo dạng bỏ dấu để chịu được lỗi dấu của OCR, bỏ qua chữ trong dấu \"ĐẾN\"."])
+        "Tên loại so khớp gần đúng ở dạng bỏ dấu (độ giống từ 0,85), vì PaddleOCR hay bỏ hẳn chữ có dấu chồng: \"QUYẾT ĐỊNH\" "
+        "đọc thành \"QUYÉT ĐNH\". Chữ trong dấu \"ĐẾN\" được bỏ qua."])
     h2("3.4. Chế độ cascade")
     p("VietOCR đọc đúng dấu nhưng chậm khi phải đọc mọi khung trên trang. Chế độ cascade cho PaddleOCR đọc toàn bộ trước, "
-      "dùng kết quả đó xác định phần đầu trang và vùng trích yếu, rồi chỉ đưa các khung trong vùng này cho VietOCR đọc lại. "
+      "dùng kết quả đó chọn các khung cần đọc chính xác: ô có dấu \"/\" (ứng viên số ký hiệu), ô có \"ngày, tháng, năm\" ở đầu trang, khối \"V/v\" của công văn, dòng tên loại và các dòng trích yếu ngay dưới. Chỉ các khung này, thường từ 8 đến 13 khung, được đưa cho VietOCR đọc lại. "
       "Phần \"Căn cứ\" phía dưới chiếm phần lớn số khung nhưng không cần đọc chính xác.")
 
     h1("4. Đánh giá")
@@ -234,7 +234,7 @@ def content():
     table(head, [row_of("dev", r, name) for r, name in RECS], f"Bảng 5. Kết quả trên tập dev ({n_dev} văn bản, đủ bốn cấu hình)")
     p("Trên tập dev, VietOCR đọc cả trang và cascade cho kết quả gần như nhau, vì quy tắc trích trường chỉ dùng các hàng ở đầu trang "
       "và vùng trích yếu, đúng phần cascade cho VietOCR đọc lại. Do đó trên tập test chỉ chấm cascade, không chấm VietOCR đọc cả trang "
-      "(tốn khoảng hai giờ CPU mà không thêm thông tin).")
+      "(tốn thêm hơn một giờ CPU mà không thêm thông tin).")
     h2("4.5. Kết quả trên tập test")
     table(head, [row_of("test", r, name) for r, name in TRECS], f"Bảng 6. Kết quả trên tập test ({n_test} văn bản)")
     img(FIG / "compare.png", "Hình 2. So sánh các cấu hình trên tập test", 16)
@@ -250,6 +250,11 @@ def content():
                      num(get("novb", r, "cer")), pct(get("novb", r, "cer01"))])
     table(["Cấu hình", "Số ký hiệu đúng", "Số KH (Đ=D)", "Ngày đúng", "Trích yếu CER", "CER < 0,1"], rows,
           f"Bảng 7. Kết quả trên tập test, trừ văn bản hợp nhất ({n_test - n_vb} văn bản)")
+    p(f"Với trích yếu, Tesseract gần bằng cascade (CER {num(get('novb', 'tesseract', 'cer'))} so với {num(get('novb', best, 'cer'))}) "
+      f"vì trích yếu in rõ, cỡ chữ lớn. Khác biệt nằm ở số và ngày: các chữ số này thường viết tay hoặc in nhỏ cạnh dấu, Tesseract "
+      f"đọc đúng số ký hiệu {pct(get('novb', 'tesseract', 'so'))} và ngày {pct(get('novb', 'tesseract', 'ngay'))}, còn cascade đạt "
+      f"{pct(get('novb', best, 'so'))} và {pct(get('novb', best, 'ngay'))}. PaddleOCR latin đọc số tốt khi coi Đ và D là một "
+      f"({pct(get('novb', 'paddle', 'so_bare'))}), nhưng gần như không văn bản nào có trích yếu CER dưới 0,1 vì mất dấu.")
     if TEST.get(best):
         g = {}
         for r in TEST[best]["rows"]:
@@ -271,7 +276,10 @@ def content():
     if exrows:
         table(["Nhãn"] + [n for _, n in RECS], exrows, "Bảng 9. Trích yếu do từng cấu hình đọc ra (ví dụ từ tập dev)")
     p("Các nhóm lỗi chính quan sát được:")
-    ul(["PaddleOCR latin xoá hẳn ký tự có dấu chồng: \"Bộ\" thành \"B\", \"chức\" thành \"chc\", và đọc \"Đ\" thành \"D\". "
+    ul(["Lỗi đọc chữ lan sang bước trích trường. Khi dòng tên loại bị đọc sai, quy tắc không tìm được trích yếu và trả về rỗng. "
+        "Ban đầu tên loại chỉ so khớp đúng từng chữ sau khi bỏ dấu. Đổi sang so khớp gần đúng làm CER trích yếu trên tập dev của "
+        "Tesseract giảm từ 0,441 xuống 0,120 và của PaddleOCR từ 0,257 xuống 0,214, không phải thay mô hình.",
+        "PaddleOCR latin xoá hẳn ký tự có dấu chồng: \"Bộ\" thành \"B\", \"chức\" thành \"chc\", và đọc \"Đ\" thành \"D\". "
         "Phần lớn chênh lệch giữa cột \"Số ký hiệu đúng\" và \"Số KH (Đ=D)\" đến từ lỗi này.",
         "Tesseract giữ được dấu nhưng sai dấu và sai ký tự trên ảnh scan nhiễu: \"Đôc lập\", \"TT\" thành \"U1\".",
         "VietOCR đọc đúng dấu nhưng đôi khi sinh thêm chữ ở cuối dòng (\"…cạnh tranh thuận\"), lỗi thường gặp của bộ giải mã "
@@ -308,10 +316,93 @@ def content():
     table(["Sản phẩm", "Đường dẫn"], [
         ["Mã nguồn (GitHub)", INFO["github"]],
         ["Demo chạy trên Colab", INFO["colab"]],
-        ["Video demo", INFO["video"]],
         ["Báo cáo, dữ liệu, video (Google Drive)", INFO["drive"]],
     ], "Bảng 10. Đường dẫn sản phẩm")
     return B
+
+
+# ---------- Trang bìa ----------
+def cover_html():
+    """Bìa A4 dựng bằng HTML: nền tím than có tia sáng, minh họa trang văn bản với khung nhận dạng, khối tiêu đề tím."""
+    import math
+    e = html.escape
+    cx, cy = 300, 430
+    rays = []
+    for i in range(220):
+        a = i / 220 * 2 * math.pi
+        r1 = 190 + (i * 37 % 60)
+        r2 = r1 + 90 + (i * 53 % 230)
+        op = 0.10 + (i * 29 % 50) / 160
+        col = "#7c83ff" if i % 3 else "#c084fc"
+        rays.append(f'<line x1="{cx + r1 * math.cos(a):.1f}" y1="{cy + r1 * math.sin(a):.1f}" x2="{cx + r2 * math.cos(a):.1f}" '
+                    f'y2="{cy + r2 * math.sin(a):.1f}" stroke="{col}" stroke-opacity="{op:.2f}" stroke-width="1"/>')
+    dots = "".join(f'<circle cx="{(i * 97) % 794}" cy="{(i * 211) % 760}" r="{0.6 + (i % 3) * 0.5}" fill="#a5b4fc" '
+                   f'fill-opacity="{0.15 + (i % 5) / 12:.2f}"/>' for i in range(160))
+    waves = "".join(f'<path d="M -20 {980 + k * 9} C 200 {900 + k * 14}, 420 {1080 - k * 6}, 820 {930 + k * 11}" '
+                    f'fill="none" stroke="#8b5cf6" stroke-opacity="{0.10 + k / 60:.2f}" stroke-width="1.2"/>' for k in range(14))
+    # trang văn bản thu nhỏ, các khung nhận dạng
+    lines = [(-100, -120, 80), (20, -120, 90), (-95, -90, 60), (20, -90, 90), (-20, -45, 80), (-70, -25, 150), (-60, -5, 130),
+             (-110, 30, 220), (-110, 50, 220), (-110, 70, 180), (-110, 95, 220), (-110, 115, 200)]
+    doc_svg = "".join(f'<rect x="{cx + x}" y="{cy + y}" width="{w}" height="11" rx="2" fill="#2dd4bf" fill-opacity=".14" '
+                      f'stroke="{"#fbbf24" if k in (2, 3, 5, 6) else "#2dd4bf"}" stroke-width="1.3"/>' for k, (x, y, w) in enumerate(lines))
+    return f"""<!doctype html><html lang="vi"><meta charset="utf-8"><style>
+    @page {{ size: A4; margin: 0; }}
+    * {{ box-sizing: border-box; }}
+    body {{ margin: 0; width: 794px; height: 1123px; overflow: hidden; font-family: 'Segoe UI', Arial, sans-serif; color: #eef0ff;
+           background: radial-gradient(ellipse at 38% 38%, #1c1a5e 0%, #110f3d 45%, #0a0826 100%); position: relative; }}
+    svg.bg {{ position: absolute; inset: 0; }}
+    .brand {{ position: absolute; top: 58px; right: 60px; text-align: right; }}
+    .brand b {{ display: block; font-size: 25px; letter-spacing: .14em; font-weight: 700; }}
+    .brand span {{ font-size: 11.5px; letter-spacing: .18em; color: #c7cbff; }}
+    .box {{ position: absolute; left: 70px; right: 60px; top: 655px; padding: 34px 40px 30px; background: rgba(81, 70, 229, .92);
+           box-shadow: 0 0 60px rgba(124, 131, 255, .35); }}
+    .box:before, .box:after {{ content: ""; position: absolute; left: 12%; right: 12%; height: 2px;
+           background: linear-gradient(90deg, transparent, #e0e7ff, transparent); }}
+    .box:before {{ top: -1px; }} .box:after {{ bottom: -1px; }}
+    .kind {{ font-size: 17px; font-weight: 300; letter-spacing: .22em; margin: 0 0 12px; color: #e0e7ff; }}
+    h1 {{ margin: 0; font-size: 37px; line-height: 1.16; font-weight: 800; letter-spacing: -.005em; text-wrap: balance; }}
+    .sub {{ margin: 14px 0 0; font-size: 16px; font-style: italic; color: #e0e7ff; }}
+    .who {{ position: absolute; left: 70px; top: 985px; font-size: 15px; line-height: 1.75; color: #c7cbff; }}
+    .who b {{ color: #fff; font-weight: 600; }}
+    .when {{ position: absolute; right: 60px; bottom: 52px; font-size: 15px; color: #c7cbff; }}
+    </style><body>
+    <svg class="bg" width="794" height="1123" viewBox="0 0 794 1123">
+      <defs><radialGradient id="g" cx="50%" cy="50%" r="50%"><stop offset="0" stop-color="#6366f1" stop-opacity=".35"/>
+      <stop offset="1" stop-color="#6366f1" stop-opacity="0"/></radialGradient></defs>
+      {dots}
+      <circle cx="{cx}" cy="{cy}" r="330" fill="url(#g)"/>
+      {''.join(rays)}
+      <circle cx="{cx}" cy="{cy}" r="185" fill="none" stroke="#60a5fa" stroke-opacity=".55" stroke-width="10" stroke-dasharray="60 14 120 10 30 18"/>
+      <circle cx="{cx}" cy="{cy}" r="168" fill="none" stroke="#a78bfa" stroke-opacity=".35" stroke-width="3"/>
+      <rect x="{cx - 125}" y="{cy - 150}" width="250" height="300" rx="6" fill="#f8fafc" fill-opacity=".07" stroke="#c7d2fe" stroke-opacity=".7" stroke-width="1.5"/>
+      {doc_svg}
+      {waves}
+    </svg>
+    <div class="brand"><b>CYBERSOFT ACADEMY</b><span>MACHINE &amp; DEEP LEARNING 06</span></div>
+    <div class="box"><p class="kind">BÁO CÁO ĐỒ ÁN CUỐI KHÓA</p>
+      <h1>Đọc số ký hiệu, ngày ban hành và trích yếu từ ảnh scan văn bản hành chính</h1>
+      <p class="sub">Text detection và text recognition với PaddleOCR, Tesseract, VietOCR</p></div>
+    <div class="who">Học viên&nbsp;&nbsp;<b>{e(INFO['ho_ten'])}</b><br>Lớp&nbsp;&nbsp;<b>{e(INFO['lop'])}</b></div>
+    <div class="when">{e(INFO['thoi_gian'])}</div>
+    </body></html>"""
+
+
+def make_cover():
+    """Ra report/fig/cover.png (chèn DOCX) và cover.pdf tạm (ghép vào đầu PDF)."""
+    from playwright.sync_api import sync_playwright
+    tmp = FIG / "cover.html"
+    tmp.write_text(cover_html(), encoding="utf8")
+    with sync_playwright() as pw:
+        b = pw.chromium.launch(channel="msedge")
+        try:
+            pg = b.new_page(viewport={"width": 794, "height": 1123}, device_scale_factor=3)
+            pg.goto(tmp.as_uri())
+            pg.screenshot(path=str(FIG / "cover.png"))
+            pg.pdf(path=str(FIG / "cover.pdf"), width="210mm", height="297mm", print_background=True,
+                   margin={"top": "0", "bottom": "0", "left": "0", "right": "0"})
+        finally:
+            b.close()
+    tmp.unlink()
 
 
 # ---------- Xuất DOCX ----------
@@ -341,23 +432,20 @@ def to_docx(blocks, path):
         if text.startswith("["):
             run.font.color.rgb = RGBColor(0xC0, 0, 0)
 
-    # trang bìa
-    for t, size, bold, before in [("CYBERSOFT ACADEMY", 14, True, 0), ("KHOÁ HỌC MACHINE LEARNING", 13, True, 0),
-                                  ("BÁO CÁO ĐỒ ÁN CUỐI KHOÁ", 20, True, 120),
-                                  ("ĐỌC SỐ KÝ HIỆU, NGÀY BAN HÀNH VÀ TRÍCH YẾU\nTỪ ẢNH SCAN VĂN BẢN HÀNH CHÍNH", 16, True, 18),
-                                  ("Text detection và text recognition với PaddleOCR, Tesseract, VietOCR", 13, False, 6)]:
-        para = doc.add_paragraph(); para.alignment = WD_ALIGN_PARAGRAPH.CENTER
-        para.paragraph_format.space_before = Pt(before)
-        r = para.add_run(t); r.bold = bold; r.font.size = Pt(size)
-    for k, label in [("ho_ten", "Học viên"), ("lop", "Lớp"), ("giang_vien", "Giảng viên")]:
-        para = doc.add_paragraph(); para.paragraph_format.left_indent = Cm(4)
-        para.paragraph_format.space_before = Pt(60 if k == "ho_ten" else 0)
-        para.add_run(f"{label}: ")
-        r = para.add_run(INFO[k]); r.bold = True; red_if_placeholder(r, INFO[k])
-    para = doc.add_paragraph(); para.alignment = WD_ALIGN_PARAGRAPH.CENTER
-    para.paragraph_format.space_before = Pt(110)
-    para.add_run(INFO["thoi_gian"]).italic = True
-    doc.add_paragraph().add_run().add_break(WD_BREAK.PAGE)
+    # trang bìa: ảnh tràn trang, section riêng không lề, không số trang
+    from docx.enum.section import WD_SECTION
+    sec.top_margin = sec.bottom_margin = sec.left_margin = sec.right_margin = Cm(0)
+    sec.header_distance = sec.footer_distance = Cm(0)
+    sec.different_first_page_header_footer = True
+    para = doc.paragraphs[0] if doc.paragraphs else doc.add_paragraph()
+    para.paragraph_format.space_after = Pt(0); para.paragraph_format.line_spacing = 1
+    para.add_run().add_picture(str(FIG / "cover.png"), width=Cm(21), height=Cm(29.6))
+    body = doc.add_section(WD_SECTION.NEW_PAGE)
+    body.top_margin, body.bottom_margin, body.left_margin, body.right_margin = Cm(2), Cm(2), Cm(3), Cm(2)
+    body.header_distance = body.footer_distance = Cm(1.2)
+    body.different_first_page_header_footer = False
+    body.footer.is_linked_to_previous = False
+    pg = body._sectPr.makeelement(qn("w:pgNumType"), {qn("w:start"): "1"}); body._sectPr.append(pg)
 
     for b in blocks:
         kind = b[0]
@@ -383,13 +471,13 @@ def to_docx(blocks, path):
                     r = cells[i].paragraphs[0].add_run(v); r.font.size = Pt(11); red_if_placeholder(r, v)
             doc.add_paragraph()
         elif kind == "img":
-            _, path, cap, w = b
-            if Path(path).exists():
+            _, ipath, cap, w = b
+            if Path(ipath).exists():
                 para = doc.add_paragraph(); para.alignment = WD_ALIGN_PARAGRAPH.CENTER
-                para.add_run().add_picture(str(path), width=Cm(min(w, 16)))
+                para.add_run().add_picture(str(ipath), width=Cm(min(w, 16)))
                 c = doc.add_paragraph(cap, style="Caption"); c.alignment = WD_ALIGN_PARAGRAPH.CENTER
     # số trang ở chân trang
-    fp = sec.footer.paragraphs[0]; fp.alignment = WD_ALIGN_PARAGRAPH.CENTER
+    fp = doc.sections[-1].footer.paragraphs[0]; fp.alignment = WD_ALIGN_PARAGRAPH.CENTER
     run = fp.add_run()
     for tag, text in [("begin", None), (None, "PAGE"), ("end", None)]:
         if tag:
@@ -403,14 +491,7 @@ def to_docx(blocks, path):
 def to_pdf(blocks, path):
     e = html.escape
     ph = lambda s: f'<span class="ph">{e(s)}</span>' if s.startswith("[") else e(s)
-    parts = [f"""<section class="cover">
-      <p class="org">CYBERSOFT ACADEMY<br>KHOÁ HỌC MACHINE LEARNING</p>
-      <p class="kind">BÁO CÁO ĐỒ ÁN CUỐI KHOÁ</p>
-      <h1 class="title">ĐỌC SỐ KÝ HIỆU, NGÀY BAN HÀNH VÀ TRÍCH YẾU<br>TỪ ẢNH SCAN VĂN BẢN HÀNH CHÍNH</h1>
-      <p class="subt">Text detection và text recognition với PaddleOCR, Tesseract, VietOCR</p>
-      <table class="who"><tr><td>Học viên:</td><td><b>{ph(INFO['ho_ten'])}</b></td></tr>
-      <tr><td>Lớp:</td><td><b>{ph(INFO['lop'])}</b></td></tr><tr><td>Giảng viên:</td><td><b>{ph(INFO['giang_vien'])}</b></td></tr></table>
-      <p class="when">{e(INFO['thoi_gian'])}</p></section>"""]
+    parts = []
     for b in blocks:
         kind = b[0]
         if kind == "h1":
@@ -466,10 +547,14 @@ def to_pdf(blocks, path):
                margin={"top": "2cm", "bottom": "2cm", "left": "3cm", "right": "2cm"})
         b.close()
     tmp.unlink()
+    import fitz   # ghép trang bìa vào đầu
+    out = fitz.open(FIG / "cover.pdf"); out.insert_pdf(fitz.open(path)); body_bytes = out.tobytes(); out.close()
+    path.write_bytes(body_bytes)
 
 
 if __name__ == "__main__":
     make_figures()
+    make_cover()
     blocks = content()
     to_docx(blocks, OUT.with_suffix(".docx"))
     to_pdf(blocks, OUT.with_suffix(".pdf"))

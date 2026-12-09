@@ -6,6 +6,7 @@ Quy trình (theo Buổi 20–21): cắt nửa trên trang → PaddleOCR tìm khu
 Dùng:  from ocr import read_doc;  read_doc("data/images/212946.png")
 Chạy:  python ocr.py anh1.png anh2.png
 """
+import difflib
 import os
 import re
 import shutil
@@ -76,7 +77,9 @@ NGAY_RE = re.compile(r"ngày\s*(\d{1,2})\D{0,3}tháng\s*(\d{1,2})\D{0,3}năm\s*(
 
 
 def is_loai(cell):
-    return re.sub(r"[^A-Z ]", "", bare(cell)).strip() in LOAI
+    """So gần đúng: PaddleOCR latin hay bỏ hẳn chữ có dấu chồng ("QUYÉT ĐNH", "NGH QUYÉT")."""
+    b = re.sub(r"[^A-Z ]", "", bare(cell)).strip()
+    return b in LOAI or (len(b) >= 3 and any(difflib.SequenceMatcher(None, b, x).ratio() >= 0.85 for x in LOAI))
 
 
 def is_stamp(cell):
@@ -140,8 +143,25 @@ MODELS = __import__("pathlib").Path(__file__).parent / "models"
 _recognize = None   # None: dùng PaddleOCR rec; khác None: hàm list ảnh BGR → list chữ
 
 
-CASCADE_EXTRA = 5   # số hàng sau ranh giới đầu trang cũng đọc lại (đủ cho trích yếu 2–4 dòng)
+CASCADE_EXTRA = 5   # số hàng sau dòng tên loại cũng đọc lại (đủ cho trích yếu 2–4 dòng)
 _cascade = False
+
+
+def cascade_pick(order, texts):
+    """Chọn khung cho VietOCR đọc lại, dựa trên chữ PaddleOCR đã đọc: ứng viên số ký hiệu (có "/"),
+    ứng viên ngày ("ngày/tháng/năm") ở đầu trang, khối "V/v" của công văn, dòng tên loại và các dòng trích yếu dưới nó."""
+    rows = [[texts[i] for i in r] for r in order]
+    he = head_end_of(rows)
+    pick = []
+    for k, r in enumerate(order[:he]):
+        line = " ".join(rows[k])
+        if "V/v" in line:                                   # công văn: V/v và tối đa 3 dòng sau
+            pick += [i for rr in order[k:min(k + 4, he)] for i in rr]
+            continue
+        pick += [i for i in r if "/" in texts[i] and "@" not in texts[i]
+                 or re.search(r"NGAY|THANG|NAM", bare(texts[i]))]
+    pick += [i for r in order[he:he + 1 + CASCADE_EXTRA] for i in r]
+    return list(dict.fromkeys(pick))                       # bỏ trùng, giữ thứ tự
 
 
 def use_tesseract():
@@ -189,8 +209,7 @@ def read_doc(path_or_img):
     else:
         texts = [o.json["res"]["rec_text"] for o in rec.predict(crops, batch_size=16)]
         if _recognize:   # cascade: đọc lại bằng VietOCR chỉ vùng cần trích
-            rows = [[texts[i] for i in r] for r in order]
-            idx = [i for r in order[:head_end_of(rows) + 1 + CASCADE_EXTRA] for i in r]
+            idx = cascade_pick(order, texts)
             for i, txt in zip(idx, _recognize([crops[i] for i in idx])):
                 texts[i] = txt
     rows = [[texts[i] for i in r] for r in order]

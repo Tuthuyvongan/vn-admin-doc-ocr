@@ -17,6 +17,9 @@ sys.path.insert(0, str(ROOT / "report"))
 import build_report as R  # noqa: E402  dùng chung số liệu với báo cáo
 
 VOICE, RATE = "vi-VN-HoaiMyNeural", "+4%"
+# Giọng clone "Hoàng Ngân" của TTS-Edge (VieNeu, chạy máy); không có thư mục TTS-Edge thì dùng giọng Edge ở trên
+TTS_EDGE = Path("C:/Users/PC-Admin/Documents/GitHub/TTS-Edge")
+CLONE = "clone_1a0b511220dd4ac69edda8653ef7ca4c"
 GAP = 0.45            # nghỉ giữa hai câu (giây)
 TAIL = 0.9            # nghỉ cuối cảnh
 APP = "http://127.0.0.1:7860"
@@ -83,8 +86,8 @@ def scenes():
                 f"PaddleOCR nhanh nhất, {n(t('test', 'paddle', 'sec'))} giây một trang, nhưng xóa mất chữ có dấu chồng và đọc chữ đê có gạch thành đê thường."),
             say("Tesseract giữ được dấu, nhưng sai nhiều trên ảnh nhiễu.", "Tét-xơ-rát giữ được dấu, nhưng sai nhiều trên ảnh nhiễu."),
             say("VietOCR đọc đúng dấu, nhưng đọc cả trang thì quá chậm.", "Việt OCR đọc đúng dấu, nhưng đọc cả trang thì quá chậm."),
-            say("Cascade cho PaddleOCR đọc trước, rồi chỉ đưa khoảng chục dòng đầu trang cho VietOCR đọc lại.",
-                "Cách chạy theo tầng cho PaddleOCR đọc trước, rồi chỉ đưa khoảng chục dòng đầu trang cho Việt OCR đọc lại."),
+            say("Cascade cho PaddleOCR đọc trước, rồi chỉ đưa khoảng chục khung chữ cần trích cho VietOCR đọc lại.",
+                "Cách chạy theo tầng cho PaddleOCR đọc trước, rồi chỉ đưa khoảng chục khung chữ cần trích cho Việt OCR đọc lại."),
             say(f"Trích yếu CER giảm từ {n(t('test', 'paddle', 'cer'), 3)} xuống {n(t('test', b, 'cer'), 3)}, mỗi trang {n(t('test', b, 'sec'))} giây.",
                 f"Tỉ lệ lỗi ký tự của trích yếu giảm từ {n(t('test', 'paddle', 'cer'), 3)} xuống {n(t('test', b, 'cer'), 3)}, mỗi trang {n(t('test', b, 'sec'))} giây."),
         ]},
@@ -152,8 +155,15 @@ def slide_html(kind):
 
 # ---------- Âm thanh ----------
 async def tts(text, path):
+    import asyncio
     import edge_tts
-    await edge_tts.Communicate(text, VOICE, rate=RATE).save(str(path))
+    for k in range(8):   # dịch vụ giọng đọc đôi khi trả rỗng hoặc treo kết nối: giới hạn 40 giây, thử lại
+        try:
+            return await asyncio.wait_for(edge_tts.Communicate(text, VOICE, rate=RATE).save(str(path)), 40)
+        except (edge_tts.exceptions.NoAudioReceived, asyncio.TimeoutError, OSError):
+            if k == 7:
+                raise
+            await asyncio.sleep(3 * (k + 1))
 
 
 def duration(path):
@@ -182,12 +192,21 @@ def main():
     (OUT / "kich-ban.txt").write_text("\n".join(l["sub"] for s in sc for l in s["lines"]), encoding="utf8")
 
     # 1. Giọng đọc từng câu, san độ to trong câu
+    lines = [l for s in sc for l in s["lines"]]
+    local = (TTS_EDGE / "data/voices" / f"{CLONE}.wav").exists()
+    if local:   # đọc cả lô một lần cho khỏi nạp lại mô hình
+        jobs = [[l["speak"], str(OUT / f"l{k:02d}.raw.wav")] for k, l in enumerate(lines) if not (OUT / f"l{k:02d}.wav").exists()]
+        if jobs:
+            (OUT / "jobs.json").write_text(json.dumps(jobs, ensure_ascii=False), encoding="utf8")
+            subprocess.run([str(TTS_EDGE / ".venv311/Scripts/python"), str(ROOT / "video/tts_local.py"), str(TTS_EDGE), CLONE,
+                            str(OUT / "jobs.json")], check=True)
     k = 0
     for s in sc:
         for l in s["lines"]:
-            raw, wav = OUT / f"l{k:02d}.mp3", OUT / f"l{k:02d}.wav"
+            raw, wav = OUT / (f"l{k:02d}.raw.wav" if local else f"l{k:02d}.mp3"), OUT / f"l{k:02d}.wav"
             if not wav.exists():
-                asyncio.run(tts(l["speak"], raw))
+                if not local:
+                    asyncio.run(tts(l["speak"], raw))
                 ff("-i", raw, "-af", "highpass=f=70,dynaudnorm=f=200:g=7:p=0.9:m=4", "-ar", "48000", "-ac", "1", wav)
             l["wav"], l["dur"] = wav, duration(wav)
             k += 1
